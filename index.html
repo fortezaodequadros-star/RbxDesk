@@ -7,37 +7,25 @@
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
-  <div id="loading-overlay" class="loading-overlay" aria-hidden="false">
-    <img src="./assets/img/loading-roblox.png" alt="Carregando" class="loading-img spin" />
-    <div class="loading-brand">RbxDesk</div>
-    <p class="loading-text">Carregando...</p>
+  <div id="loading-screen" class="loading-screen" aria-live="polite">
+    <img id="loading-img" src="./assets/img/loading-roblox.png" alt="Carregando RbxDesk" />
+    <p id="loading-status">Carregando RbxDesk...</p>
+    <button id="skip-loading-btn" type="button">Abrir menu agora</button>
   </div>
 
-  <audio id="bg-music" loop preload="metadata"></audio>
+  <main id="app-menu" class="app-menu hidden">
+    <header class="topbar">
+      <h1>RbxDesk</h1>
+      <button id="toggle-music-btn" type="button">Música: OFF</button>
+    </header>
 
-  <main class="login-shell">
-    <section class="legacy-window" aria-label="RbxDesk — Consulta de perfil">
-      <header class="legacy-titlebar">
-        <span class="legacy-title">RbxDesk</span>
-        <button id="music-toggle" type="button" class="btn-mini" aria-pressed="false" title="Ligar/desligar música">♪ Off</button>
-      </header>
-
-      <div class="legacy-body">
-        <label class="field-label" for="target-input">Usuário ou ID</label>
-        <input id="target-input" type="text" placeholder="Ex: Builderman ou 156" autocomplete="off" />
-
-        <button id="search-btn" type="button" class="btn-legacy">Consultar</button>
-
-        <p class="legacy-note">RbxDesk • Consulta pública via API própria (sem senha/login).</p>
+    <section class="card">
+      <label for="username-input">Usuário do Roblox</label>
+      <div class="row">
+        <input id="username-input" type="text" placeholder="Ex.: res_wel001" />
+        <button id="search-btn" type="button">Buscar</button>
       </div>
-    </section>
-
-    <section id="result-card" class="legacy-window result-window is-hidden" aria-live="polite">
-      <header class="legacy-titlebar">
-        <span class="legacy-title">RbxDesk — Resultado</span>
-        <button id="close-result" type="button" class="btn-mini">X</button>
-      </header>
-      <div id="result-content" class="legacy-body"></div>
+      <pre id="result-box">Pronto para consultar.</pre>
     </section>
   </main>
 
