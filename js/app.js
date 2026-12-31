@@ -1,158 +1,166 @@
-const WORKER_URL = "https://SEU-WORKER.workers.dev";
-const MUSIC_SRC = "./assets/audio/bg-music.mp3";
-const FALLBACK_AVATAR = "./assets/img/loading-roblox.png";
-const FALLBACK_CHARACTER = "./assets/img/bg-roblox-old.jpg";
+const CONFIG = {
+  // Coloque aqui a URL real do seu Cloudflare Worker (ou deixe vazio para modo local)
+  WORKER_URL: "",
+  IMAGE_CANDIDATES: [
+    "./assets/img/loading-roblox.png",
+    "./assets/img/bg-roblox-old.jpg"
+  ],
+  AUDIO_CANDIDATES: [
+    "./assets/audio/bg-music.mp3",
+    "./assets/audio/musica.mp3"
+  ]
+};
 
-const loadingOverlay = document.getElementById("loadingOverlay");
-const lookupForm = document.getElementById("lookupForm");
-const usernameInput = document.getElementById("usernameInput");
-const lookupBtn = document.getElementById("lookupBtn");
+const state = {
+  menuOpened: false,
+  audio: null,
+  audioReady: false,
+  musicPlaying: false
+};
 
-const resultWindow = document.getElementById("resultWindow");
-const resultTitle = document.getElementById("resultTitle");
-const loadingState = document.getElementById("loadingState");
-const profileContent = document.getElementById("profileContent");
-
-const avatarImg = document.getElementById("avatarImg");
-const characterImg = document.getElementById("characterImg");
-const displayNameEl = document.getElementById("displayName");
-const usernameEl = document.getElementById("username");
-const userIdEl = document.getElementById("userId");
-
-const audioToggleBtn = document.getElementById("audioToggleBtn");
-const bgMusic = new Audio(MUSIC_SRC);
-bgMusic.loop = true;
-bgMusic.preload = "none";
-
-let isAudioPlaying = false;
-
-function hideInitialLoading() {
-  if (!loadingOverlay) return;
-  loadingOverlay.classList.add("is-hidden");
-  setTimeout(() => {
-    loadingOverlay.style.display = "none";
-  }, 350);
+function setStatus(msg) {
+  const el = document.getElementById("loading-status");
+  if (el) el.textContent = msg;
 }
 
-window.addEventListener("load", () => {
-  setTimeout(hideInitialLoading, 450);
-});
+function openMenu(reason = "ready") {
+  if (state.menuOpened) return;
+  state.menuOpened = true;
 
-function updateAudioButton() {
-  if (!audioToggleBtn) return;
-  audioToggleBtn.textContent = isAudioPlaying ? "Som: ON" : "Som: OFF";
+  const loader = document.getElementById("loading-screen");
+  const menu = document.getElementById("app-menu");
+
+  if (loader) loader.classList.add("hidden");
+  if (menu) menu.classList.remove("hidden");
+
+  const resultBox = document.getElementById("result-box");
+  if (resultBox && reason !== "ready") {
+    resultBox.textContent = `Aviso: menu aberto via fallback (${reason}).`;
+  }
 }
 
-async function toggleMusic() {
-  try {
-    if (!isAudioPlaying) {
-      await bgMusic.play();
-      isAudioPlaying = true;
+function setupImageFallback() {
+  const img = document.getElementById("loading-img");
+  if (!img) return;
+
+  let index = 0;
+  img.addEventListener("error", () => {
+    index += 1;
+    if (index < CONFIG.IMAGE_CANDIDATES.length) {
+      img.src = CONFIG.IMAGE_CANDIDATES[index];
     } else {
-      bgMusic.pause();
-      isAudioPlaying = false;
-    }
-  } catch (err) {
-    console.warn("Não foi possível tocar o áudio:", err);
-    isAudioPlaying = false;
-  }
-  updateAudioButton();
-}
-
-if (audioToggleBtn) {
-  audioToggleBtn.addEventListener("click", toggleMusic);
-}
-updateAudioButton();
-
-function attachImageFallback(imgEl, fallbackSrc) {
-  if (!imgEl) return;
-  imgEl.onerror = () => {
-    if (imgEl.dataset.fallbackApplied) return;
-    imgEl.dataset.fallbackApplied = "1";
-    imgEl.src = fallbackSrc;
-  };
-}
-
-attachImageFallback(avatarImg, FALLBACK_AVATAR);
-attachImageFallback(characterImg, FALLBACK_CHARACTER);
-
-function setResultLoading(active, titleText = "RbxDesk - Resultado") {
-  if (!resultWindow) return;
-  resultWindow.classList.remove("is-hidden");
-  if (resultTitle) resultTitle.textContent = titleText;
-  if (loadingState) loadingState.style.display = active ? "flex" : "none";
-  if (profileContent) profileContent.style.display = active ? "none" : "grid";
-}
-
-async function fetchProfile(query) {
-  const endpoint = `${WORKER_URL.replace(/\/+$/, "")}/lookup?q=${encodeURIComponent(query)}`;
-  const response = await fetch(endpoint, { method: "GET" });
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-
-  return response.json();
-}
-
-function renderProfile(data) {
-  const user = data.user || data;
-  const displayName = user.displayName || user.name || "Sem nome";
-  const username = user.name || user.username || "-";
-  const id = user.id ?? "-";
-
-  const avatarUrl = data.avatarUrl || data.headshotUrl || FALLBACK_AVATAR;
-  const characterUrl = data.characterUrl || data.bodyshotUrl || avatarUrl || FALLBACK_CHARACTER;
-
-  if (resultTitle) resultTitle.textContent = `RbxDesk - ${username}`;
-  if (displayNameEl) displayNameEl.textContent = displayName;
-  if (usernameEl) usernameEl.textContent = `@${username}`;
-  if (userIdEl) userIdEl.textContent = String(id);
-
-  if (avatarImg) {
-    delete avatarImg.dataset.fallbackApplied;
-    avatarImg.src = avatarUrl;
-  }
-
-  if (characterImg) {
-    delete characterImg.dataset.fallbackApplied;
-    characterImg.src = characterUrl;
-  }
-
-  setResultLoading(false, `RbxDesk - ${username}`);
-}
-
-function renderError(message) {
-  if (displayNameEl) displayNameEl.textContent = "Erro na consulta";
-  if (usernameEl) usernameEl.textContent = message;
-  if (userIdEl) userIdEl.textContent = "-";
-  if (avatarImg) avatarImg.src = FALLBACK_AVATAR;
-  if (characterImg) characterImg.src = FALLBACK_CHARACTER;
-  setResultLoading(false, "RbxDesk - Erro");
-}
-
-if (lookupForm) {
-  lookupForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const query = (usernameInput?.value || "").trim();
-    if (!query) return;
-
-    if (!isAudioPlaying && bgMusic.readyState === 0) {
-      bgMusic.load();
-    }
-
-    if (lookupBtn) lookupBtn.disabled = true;
-    setResultLoading(true, `RbxDesk - Buscando ${query}...`);
-
-    try {
-      const data = await fetchProfile(query);
-      renderProfile(data);
-    } catch (err) {
-      console.error(err);
-      renderError("Falha ao buscar perfil no Worker.");
-    } finally {
-      if (lookupBtn) lookupBtn.disabled = false;
+      img.classList.add("hidden");
+      setStatus("Imagem indisponível — abrindo menu...");
+      openMenu("image-fallback");
     }
   });
 }
 
+function setupAudioFallback() {
+  const btn = document.getElementById("toggle-music-btn");
+  if (!btn) return;
+
+  const audio = new Audio();
+  audio.loop = true;
+  audio.preload = "none"; // não trava o carregamento inicial do site
+  state.audio = audio;
+
+  let idx = 0;
+  const trySource = () => {
+    if (idx >= CONFIG.AUDIO_CANDIDATES.length) {
+      btn.textContent = "Música: indisponível";
+      btn.disabled = true;
+      return;
+    }
+    audio.src = CONFIG.AUDIO_CANDIDATES[idx];
+  };
+
+  audio.addEventListener("error", () => {
+    idx += 1;
+    trySource();
+  });
+
+  audio.addEventListener("canplay", () => {
+    state.audioReady = true;
+  });
+
+  trySource();
+
+  btn.addEventListener("click", async () => {
+    try {
+      if (!state.musicPlaying) {
+        await audio.play();
+        state.musicPlaying = true;
+        btn.textContent = "Música: ON";
+      } else {
+        audio.pause();
+        state.musicPlaying = false;
+        btn.textContent = "Música: OFF";
+      }
+    } catch {
+      btn.textContent = "Erro ao tocar";
+    }
+  });
+}
+
+function setupSearch() {
+  const btn = document.getElementById("search-btn");
+  const input = document.getElementById("username-input");
+  const box = document.getElementById("result-box");
+  if (!btn || !input || !box) return;
+
+  btn.addEventListener("click", async () => {
+    const user = input.value.trim();
+    if (!user) {
+      box.textContent = "Digite um usuário primeiro.";
+      return;
+    }
+
+    if (!CONFIG.WORKER_URL) {
+      box.textContent = `Modo local ativo para "${user}". Configure CONFIG.WORKER_URL para consultar a API.`;
+      return;
+    }
+
+    box.textContent = "Consultando...";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+
+    try {
+      const url = `${CONFIG.WORKER_URL.replace(/\/$/, "")}?username=${encodeURIComponent(user)}`;
+      const res = await fetch(url, { signal: controller.signal });
+      const text = await res.text();
+      box.textContent = text;
+    } catch (err) {
+      box.textContent = `Falha na consulta (CORS/rede/timeout): ${err.message}`;
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+}
+
+window.addEventListener("error", (event) => {
+  console.warn("Erro capturado:", event.message);
+  openMenu("window-error");
+});
+
+window.addEventListener("unhandledrejection", () => {
+  openMenu("promise-rejection");
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  setupImageFallback();
+  setupAudioFallback();
+  setupSearch();
+
+  const skipBtn = document.getElementById("skip-loading-btn");
+  if (skipBtn) {
+    skipBtn.addEventListener("click", () => openMenu("manual-skip"));
+  }
+
+  // Destrava automático mesmo se algo demorar
+  setTimeout(() => openMenu("timeout"), 1800);
+});
+
+window.addEventListener("load", () => {
+  setTimeout(() => openMenu("load"), 400);
+});
